@@ -1,92 +1,115 @@
 const API_BASE_URL = "http://localhost:8081/api";
 
-// Step 1: Select HTML elements
-const statusText = document.getElementById("statusText");
-const eventList = document.getElementById("eventList");
-const loadButton = document.getElementById("loadButton");
-const searchButton = document.getElementById("searchButton");
-const eventIdInput = document.getElementById("eventIdInput");
-const searchResult = document.getElementById("searchResult");
+const loadButton = document.querySelector("#loadButton");
+const statusText = document.querySelector("#statusText");
+const eventList = document.querySelector("#eventList");
 
-// Step 2: Helper function to update the status message
 function showStatus(message) {
     statusText.textContent = message;
 }
 
-// Step 3: Render a list of events on the page
+function formatEvent(event) {
+    return `${event.title} - ${event.date} - ${event.venue} - ${event.availableSeats} seats available`;
+}
+
 function renderEvents(events) {
     eventList.innerHTML = "";
 
-    for (let i = 0; i < events.length; i++) {
-        const event = events[i];
-        const li = document.createElement("li");
-
-        let text = `${event.title} - ${event.date} - ${event.venue} - ${event.availableSeats} seats available`;
-
-        if (event.availableSeats < 50) {
-            text += " - Limited seats";
-        }
-
-        li.textContent = text;
-        eventList.appendChild(li);
-    }
+    events.forEach(event => {
+        const listItem = document.createElement("li");
+        listItem.textContent = formatEvent(event);
+        eventList.appendChild(listItem);
+    });
 }
 
-// Step 4: Load all events from the REST API
+function renderSingleEvent(event) {
+    eventList.innerHTML = "";
+
+    const listItem = document.createElement("li");
+    listItem.textContent = formatEvent(event);
+
+    eventList.appendChild(listItem);
+}
+
 async function loadEvents() {
     showStatus("Loading events...");
-    eventList.innerHTML = "";
 
     try {
         const response = await fetch(`${API_BASE_URL}/events`);
 
+        console.log("GET /events status:", response.status);
+
         if (!response.ok) {
-            throw new Error("Failed to load events. Status: " + response.status);
+            throw new Error(`Request failed with status ${response.status}`);
         }
 
         const data = await response.json();
 
         renderEvents(data);
-        showStatus(`Loaded ${data.length} event(s) successfully.`);
+        showStatus(`Loaded ${data.length} event(s).`);
     } catch (error) {
-        showStatus("Error: " + error.message);
+        showStatus(error.message);
     }
 }
 
-// Step 5: Search for one event by ID (Challenge task)
-async function searchEventById() {
-    const eventId = eventIdInput.value.trim();
+async function searchEventById(event) {
+    event.preventDefault();
+
+    const eventId = document.querySelector("#eventIdInput").value.trim();
 
     if (eventId === "") {
-        searchResult.textContent = "Please enter an event ID.";
+        showStatus("Please enter an event ID.");
         return;
     }
 
-    searchResult.textContent = "Searching...";
+    showStatus(`Searching for event ${eventId}...`);
 
     try {
         const response = await fetch(`${API_BASE_URL}/events/${eventId}`);
 
+        console.log("GET /events/{id} status:", response.status);
+
+        const data = await response.json();
+
         if (!response.ok) {
-            const errorData = await response.json();
-            searchResult.textContent = errorData.message || `Event ${eventId} was not found.`;
+            showStatus(data.message);
+            eventList.innerHTML = "";
             return;
         }
 
-        const event = await response.json();
-
-        let text = `${event.title} - ${event.date} - ${event.venue} - ${event.availableSeats} seats available`;
-
-        if (event.availableSeats < 50) {
-            text += " - Limited seats";
-        }
-
-        searchResult.textContent = text;
+        renderSingleEvent(data);
+        showStatus(`Event ${data.id} loaded.`);
     } catch (error) {
-        searchResult.textContent = "Error: " + error.message;
+        showStatus(error.message);
     }
 }
 
-// Step 6: Connect button click events
+function createSearchForm() {
+    const searchForm = document.createElement("form");
+    searchForm.id = "searchForm";
+
+    const label = document.createElement("label");
+    label.setAttribute("for", "eventIdInput");
+    label.textContent = "Search Event by ID: ";
+
+    const input = document.createElement("input");
+    input.id = "eventIdInput";
+    input.name = "eventIdInput";
+    input.type = "text";
+    input.placeholder = "Example: EV001";
+
+    const button = document.createElement("button");
+    button.type = "submit";
+    button.textContent = "Search";
+
+    searchForm.appendChild(label);
+    searchForm.appendChild(input);
+    searchForm.appendChild(button);
+
+    eventList.before(searchForm);
+
+    searchForm.addEventListener("submit", searchEventById);
+}
+
 loadButton.addEventListener("click", loadEvents);
-searchButton.addEventListener("click", searchEventById);
+createSearchForm();
