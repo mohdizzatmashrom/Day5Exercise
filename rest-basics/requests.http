@@ -36,3 +36,81 @@ Content-Type: application/json
   "startDate": "",
   "capacity": 0
 }
+
+
+### ─── BOOKING TESTS ────────────────────────────────────────────────────────
+
+### 7. Get all bookings (returns [] when empty)
+GET http://localhost:8081/api/bookings
+
+
+### 8. Create a valid booking — expect 201 Created
+POST http://localhost:8081/api/bookings
+Content-Type: application/json
+
+{
+  "eventId": "EV001",
+  "participantName": "Rahim Gonzalez",
+  "participantEmail": "rahim@example.com",
+  "seats": 2
+}
+
+
+### 9. Get one booking by ID — expect 200 OK
+GET http://localhost:8081/api/bookings/BK001
+
+
+### 10. Create a booking with missing fields — expect 400 Bad Request
+POST http://localhost:8081/api/bookings
+Content-Type: application/json
+
+{
+  "eventId": "",
+  "participantName": "",
+  "participantEmail": "",
+  "seats": 0
+}
+
+
+### 11. Create a booking with an invalid event ID — expect 404 Not Found
+POST http://localhost:8081/api/bookings
+Content-Type: application/json
+
+{
+  "eventId": "EV999",
+  "participantName": "Rahim Gonzalez",
+  "participantEmail": "rahim@example.com",
+  "seats": 2
+}
+
+
+### 12. Create a booking with too many seats — expect 400 Bad Request
+POST http://localhost:8081/api/bookings
+Content-Type: application/json
+
+{
+  "eventId": "EV002",
+  "participantName": "Rahim Gonzalez",
+  "participantEmail": "rahim@example.com",
+  "seats": 100
+}
+
+
+### 13. Verify seats were reduced after booking — check events
+GET http://localhost:8081/api/events
+
+
+### 14. Get a booking that doesn't exist — expect 404 Not Found
+GET http://localhost:8081/api/bookings/BK999
+
+
+### 15. Cancel (DELETE) a booking — expect 200 OK with status CANCELLED
+DELETE http://localhost:8081/api/bookings/BK001
+
+
+### 16. Try to cancel the same booking again — expect 400 (already cancelled)
+DELETE http://localhost:8081/api/bookings/BK001
+
+
+### 17. Verify seats were restored after cancellation — check events
+GET http://localhost:8081/api/events

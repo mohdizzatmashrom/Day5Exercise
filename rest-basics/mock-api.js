@@ -25,6 +25,8 @@ let events = [
     }
 ];
 
+let bookings = [];
+
 let courseOfferings = [
     {
         id: "CO001",
@@ -71,7 +73,7 @@ let instructors = [
 function corsHeaders() {
     return {
         "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+        "Access-Control-Allow-Methods": "GET,POST,DELETE,OPTIONS",
         "Access-Control-Allow-Headers": "Content-Type",
         "Content-Type": "application/json"
     };
@@ -139,6 +141,28 @@ function validateInstructor(payload) {
 
     if (!Number.isInteger(payload.yearsExperience) || payload.yearsExperience < 0) {
         errors.push({ field: "yearsExperience", message: "Years of experience must be 0 or more" });
+    }
+
+    return errors;
+}
+
+function validateBooking(payload) {
+    const errors = [];
+
+    if (!payload.eventId || payload.eventId.trim() === "") {
+        errors.push({ field: "eventId", message: "Event ID is required" });
+    }
+
+    if (!payload.participantName || payload.participantName.trim() === "") {
+        errors.push({ field: "participantName", message: "Participant name is required" });
+    }
+
+    if (!payload.participantEmail || payload.participantEmail.trim() === "") {
+        errors.push({ field: "participantEmail", message: "Participant email is required" });
+    }
+
+    if (!Number.isInteger(payload.seats) || payload.seats < 1) {
+        errors.push({ field: "seats", message: "Seats must be a whole number greater than 0" });
     }
 
     return errors;
@@ -262,6 +286,101 @@ const server = http.createServer(async (request, response) => {
 
             instructors.push(created);
             sendJson(response, 201, created);
+            return;
+        }
+
+        // ─── BOOKING ENDPOINTS ─────────────────────────────────────────────
+
+        // GET /api/bookings — return all bookings
+        if (method === "GET" && url.pathname === "/api/bookings") {
+            sendJson(response, 200, bookings);
+            return;
+        }
+
+        // Match /api/bookings/{id}
+        const bookingMatch = url.pathname.match(/^\/api\/bookings\/([^/]+)$/);
+
+        // GET /api/bookings/{id} — return one booking
+        if (method === "GET" && bookingMatch) {
+            const id = bookingMatch[1];
+            const found = bookings.find(item => item.id === id);
+
+            if (!found) {
+                sendJson(response, 404, { message: `Booking ${id} was not found` });
+                return;
+            }
+
+            sendJson(response, 200, found);
+            return;
+        }
+
+        // POST /api/bookings — create a new booking
+        if (method === "POST" && url.pathname === "/api/bookings") {
+            const payload = await readJsonBody(request);
+            const errors = validateBooking(payload);
+
+            if (errors.length > 0) {
+                sendJson(response, 400, { message: "Validation failed", errors });
+                return;
+            }
+
+            // Check if the event exists
+            const event = events.find(e => e.id === payload.eventId.trim());
+            if (!event) {
+                sendJson(response, 404, { message: `Event ${payload.eventId.trim()} was not found` });
+                return;
+            }
+
+            // Check available seats
+            if (payload.seats > event.availableSeats) {
+                sendJson(response, 400, { message: "Not enough seats available" });
+                return;
+            }
+
+            // Create the booking
+            const created = {
+                id: createId("BK", bookings.length),
+                eventId: payload.eventId.trim(),
+                participantName: payload.participantName.trim(),
+                participantEmail: payload.participantEmail.trim(),
+                seats: payload.seats,
+                status: "CONFIRMED"
+            };
+
+            bookings.push(created);
+
+            // Reduce available seats on the event
+            event.availableSeats -= payload.seats;
+
+            sendJson(response, 201, created);
+            return;
+        }
+
+        // DELETE /api/bookings/{id} — cancel a booking (optional task)
+        if (method === "DELETE" && bookingMatch) {
+            const id = bookingMatch[1];
+            const found = bookings.find(item => item.id === id);
+
+            if (!found) {
+                sendJson(response, 404, { message: `Booking ${id} was not found` });
+                return;
+            }
+
+            if (found.status === "CANCELLED") {
+                sendJson(response, 400, { message: `Booking ${id} is already cancelled` });
+                return;
+            }
+
+            // Restore seats to the related event
+            const event = events.find(e => e.id === found.eventId);
+            if (event) {
+                event.availableSeats += found.seats;
+            }
+
+            // Update status (do NOT remove from array)
+            found.status = "CANCELLED";
+
+            sendJson(response, 200, found);
             return;
         }
 
