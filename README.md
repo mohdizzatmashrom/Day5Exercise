@@ -151,3 +151,50 @@ Status codes allow frontend developers to programmatically determine how to hand
 ### Reflection
 
 One thing I understand better about REST after this exercise is how the HTTP status code acts as a standardized communication layer between the server and the client. Before this exercise, I mainly focused on the response body to understand what happened. Now I see that the status code is the first signal a frontend developer should check — it tells you the category of the result (success, client error, server error) before you even look at the response body. This makes building error handling logic in the frontend much more straightforward and consistent.
+
+---
+
+## Answer Day 5 Exercise 02
+
+### 1. API Specification Table
+
+| Resource | Method | Endpoint | Purpose | Request Body Needed? | Success Status | Possible Error Status |
+|---|---|---|---|---|---:|---:|
+| Event | GET | `/api/events` | Retrieve all available events | No | 200 | 500 |
+| Event | GET | `/api/events/{eventId}` | Retrieve details of one specific event | No | 200 | 404 |
+| Booking | POST | `/api/bookings` | Create a new booking for an event | Yes | 201 | 400, 404, 409 |
+| Booking | GET | `/api/bookings` | Retrieve all bookings | No | 200 | 500 |
+| Booking | GET | `/api/bookings/{bookingId}` | Retrieve details of one specific booking | No | 200 | 404 |
+| Booking | DELETE | `/api/bookings/{bookingId}` | Cancel an existing booking | No | 200 | 404, 409 |
+
+---
+
+### 2. Request Body Planning
+
+| Endpoint | Request Body Description |
+|---|---|
+| `POST /api/bookings` | The request body should contain: `eventId` (the ID of the event to book, required), `attendeeName` (full name of the person booking, required), `attendeeEmail` (contact email, required), and `numberOfSeats` (how many seats to reserve, required, must be a positive whole number). |
+
+---
+
+### 3. Error Planning
+
+| Error Case | Related Endpoint | Suitable Status Code | Explanation |
+|---|---|---:|---|
+| Event does not exist | `POST /api/bookings` | 404 | The client tries to create a booking for an `eventId` that does not exist in the system. The server cannot create a booking for a non-existent event, so it returns a 404 Not Found with a message like `"Event E999 was not found"`. |
+| Event is fully booked | `POST /api/bookings` | 409 | The event exists but all seats have already been reserved. The server returns a 409 Conflict because the request conflicts with the current state of the resource. The response message could be `"Event E001 is fully booked"`. |
+| Required field is missing | `POST /api/bookings` | 400 | The client sends a POST request but omits a required field such as `attendeeName` or provides an invalid value like `numberOfSeats: 0`. The server returns a 400 Bad Request with validation error details for each failed field. |
+| Booking does not exist | `DELETE /api/bookings/{bookingId}` | 404 | The client tries to cancel a booking with an ID that does not exist. The server returns a 404 Not Found with a message like `"Booking B999 was not found"`. |
+| Booking is already cancelled | `DELETE /api/bookings/{bookingId}` | 409 | The booking exists but has already been cancelled previously. The server returns a 409 Conflict because the resource is already in the requested state. The response message could be `"Booking B001 is already cancelled"`. |
+
+---
+
+### 4. Why These Endpoint Names Follow REST Principles
+
+All endpoint names in this design follow REST principles because they use **nouns (resources)** instead of verbs (actions). In REST, the URL identifies the resource, and the HTTP method defines what action to perform on that resource.
+
+For example, `/api/events` represents the "events" resource collection. Using `GET` on it means "read all events", while using `GET` on `/api/events/{eventId}` means "read one specific event". The URL itself never says "get" or "fetch" — the HTTP method carries that meaning.
+
+Similarly, `/api/bookings` represents the "bookings" resource. Creating a booking uses `POST /api/bookings` (the method says "create"), viewing bookings uses `GET /api/bookings` (the method says "read"), and cancelling a booking uses `DELETE /api/bookings/{bookingId}` (the method says "remove/cancel"). This avoids action-style URLs like `/cancelBooking` or `/getAllEvents`, which mix the action into the URL and violate REST conventions.
+
+Using resource-style URLs also makes the API predictable and scalable. When a new developer sees `/api/bookings`, they can immediately guess that `GET` retrieves bookings, `POST` creates one, and `DELETE` removes one, without needing to read documentation for every endpoint.
